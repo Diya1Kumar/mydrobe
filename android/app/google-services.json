@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "230321640064",
+    "project_id": "mydrobe-aefa0",
+    "storage_bucket": "mydrobe-aefa0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:230321640064:android:27b82988e731d57eec8c65",
+        "android_client_info": {
+          "package_name": "com.example.mydrobe"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDceRpQGbIDruggwoJMJA-tKpW_EJ86ayI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
