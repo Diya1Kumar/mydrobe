@@ -15,8 +15,8 @@ class _CategoryGalleryPageState extends State<CategoryGalleryPage> {
   List<Map<String, dynamic>> clothes = [];
   bool isLoading = true;
 
-  final String baseUrl = 'http://192.168.29.232:5050'; // 👈 your backend IP
-  final String userId = 'user123'; // later replace with real userId
+  final String baseUrl = 'http://192.168.29.232:5050'; // 👈 backend IP
+  final String userId = 'user123'; // replace later with real userId
 
   @override
   void initState() {
@@ -24,6 +24,7 @@ class _CategoryGalleryPageState extends State<CategoryGalleryPage> {
     fetchImages();
   }
 
+  // 🧠 Fetch uploaded clothes from backend
   Future<void> fetchImages() async {
     setState(() => isLoading = true);
     try {
@@ -53,74 +54,75 @@ class _CategoryGalleryPageState extends State<CategoryGalleryPage> {
     }
   }
 
-  /// 🧹 Delete cloth by ID
-Future<void> deleteCloth(String id) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text("Delete Item"),
-      content: const Text("Are you sure you want to delete this item?"),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text("Cancel"),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text("Delete", style: TextStyle(color: Colors.red)),
-        ),
-      ],
-    ),
-  );
-
-  if (confirmed != true) return;
-
-  try {
-    final response = await http.delete(Uri.parse('$baseUrl/api/clothes/$id'));
-
-    if (response.statusCode == 200) {
-      setState(() {
-        clothes.removeWhere((item) => item["_id"] == id);
-      });
-
-      // 🩷 Custom success popup
-      final snackBar = SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+  // 🗑️ Delete cloth from DB
+  Future<void> deleteCloth(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        backgroundColor: const Color(0xFFED8F8F),
-        elevation: 8,
-        duration: const Duration(seconds: 2),
-        content: Row(
-          children: [
-       
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                "Item deleted successfully 💫",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.3,
+        title: const Text("Delete Item"),
+        content: const Text("Are you sure you want to delete this item?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Delete", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.delete(Uri.parse('$baseUrl/api/clothes/$id'));
+
+      if (response.statusCode == 200) {
+        setState(() {
+          clothes.removeWhere((item) => item["_id"] == id);
+        });
+
+        // 💫 Custom delete success message
+        final snackBar = SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          backgroundColor: const Color(0xFFED8F8F),
+          elevation: 8,
+          duration: const Duration(seconds: 2),
+          content: Row(
+            children: const [
+              
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  "Item deleted successfully 💫",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.3,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
+            ],
+          ),
+        );
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(snackBar);
-    } else {
-      print('❌ Delete failed: ${response.statusCode}');
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(snackBar);
+      } else {
+        print('❌ Delete failed: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('⚠️ Error deleting cloth: $e');
     }
-  } catch (e) {
-    print('⚠️ Error deleting cloth: $e');
   }
-}
 
   @override
   Widget build(BuildContext context) {
@@ -129,18 +131,21 @@ Future<void> deleteCloth(String id) async {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
+          // 🌸 Dashboard-style background
           Positioned.fill(
             child: Image.asset(
               "assets/images/dashboard_bg.png",
               fit: BoxFit.cover,
             ),
           ),
+
           SafeArea(
             child: RefreshIndicator(
               onRefresh: fetchImages,
               color: const Color(0xFFED8F8F),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Column(
                   children: [
                     // 🔹 Top Bar
@@ -170,7 +175,7 @@ Future<void> deleteCloth(String id) async {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: 20),
 
                     Align(
                       alignment: Alignment.centerLeft,
@@ -185,7 +190,7 @@ Future<void> deleteCloth(String id) async {
                     ),
                     const SizedBox(height: 10),
 
-                    // 🔹 Gallery Grid
+                    // 🔹 Transparent Floating Gallery
                     Expanded(
                       child: isLoading
                           ? const Center(
@@ -205,74 +210,72 @@ Future<void> deleteCloth(String id) async {
                                 )
                               : GridView.builder(
                                   physics: const BouncingScrollPhysics(),
-                                  padding:
-                                      const EdgeInsets.only(top: 10, bottom: 30),
+                                  padding: const EdgeInsets.only(
+                                      top: 10, bottom: 30),
                                   gridDelegate:
                                       const SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: 2,
                                     crossAxisSpacing: 18,
                                     mainAxisSpacing: 18,
-                                    childAspectRatio: 0.75,
+                                    childAspectRatio: 0.8,
                                   ),
                                   itemCount: clothes.length,
                                   itemBuilder: (context, index) {
                                     final cloth = clothes[index];
 
                                     return Stack(
+                                      alignment: Alignment.center,
                                       children: [
-                                        // 🖼️ Image card
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(20),
-                                            border: Border.all(
-                                                color: Colors.black26, width: 1),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color:
-                                                    Colors.black.withOpacity(0.1),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 3),
-                                              ),
-                                            ],
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                            child: Image.network(
-                                              cloth["imageUrl"],
-                                              fit: BoxFit.cover,
-                                              errorBuilder:
-                                                  (context, error, stackTrace) =>
-                                                      const Icon(Icons.broken_image,
-                                                          color: Colors.red),
+                                        // 🖼️ Transparent floating image
+                                        Center(
+                                          child: Image.network(
+                                            cloth["imageUrl"],
+                                            fit: BoxFit.contain,
+                                            loadingBuilder:
+                                                (context, child, progress) {
+                                              if (progress == null) return child;
+                                              return const Center(
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          color:
+                                                              Color(0xFFED8F8F),
+                                                          strokeWidth: 2));
+                                            },
+                                            errorBuilder: (context, error,
+                                                    stackTrace) =>
+                                                const Icon(
+                                              Icons.broken_image,
+                                              color: Colors.redAccent,
+                                              size: 40,
                                             ),
                                           ),
                                         ),
 
-                                        // 🗑️ Delete icon (custom asset)
+                                        // 🗑️ Floating delete icon
                                         Positioned(
                                           top: 8,
                                           right: 8,
                                           child: GestureDetector(
-                                            onTap: () => deleteCloth(cloth["_id"]),
+                                            onTap: () =>
+                                                deleteCloth(cloth["_id"]),
                                             child: Container(
                                               decoration: BoxDecoration(
-                                                color: Colors.white.withOpacity(0.9),
-                                                borderRadius:
-                                                    BorderRadius.circular(20),
+                                                color: Colors.white
+                                                    .withOpacity(0.9),
+                                                shape: BoxShape.circle,
                                                 boxShadow: [
                                                   BoxShadow(
                                                     color: Colors.black
-                                                        .withOpacity(0.15),
+                                                        .withOpacity(0.2),
                                                     blurRadius: 4,
-                                                    offset: const Offset(0, 2),
+                                                    offset:
+                                                        const Offset(0, 2),
                                                   ),
                                                 ],
                                               ),
                                               padding: const EdgeInsets.all(6),
                                               child: Image.asset(
-                                                "assets/images/trash.png", // 👈 make sure this path matches your asset
+                                                "assets/images/trash.png",
                                                 width: 20,
                                                 height: 20,
                                                 fit: BoxFit.contain,

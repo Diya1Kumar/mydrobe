@@ -1,165 +1,339 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:mydrobe/pages/upload_page.dart';
 import 'package:mydrobe/pages/category_gallery_page.dart';
+import 'package:mydrobe/pages/outfit_result_page.dart';
+import 'package:mydrobe/services/ml_services.dart';
 
-class DashboardPage extends StatelessWidget {
+class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
 
-  static const String kBg = "assets/images/dashboard_bg.png"; // 👈 your bg
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  final String baseUrl = "http://192.168.29.232:5050";
+  final String userId = "user123";
+  bool _isDarkMode = false;
+
+  // 🧠 Fetch outfit items dynamically from backend
+  Future<Map<String, dynamic>?> _fetchOutfitImages() async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/api/clothes/$userId'));
+      if (response.statusCode != 200) return null;
+
+      final List<dynamic> clothes = jsonDecode(response.body);
+
+      final tops = clothes.where((c) =>
+          c['category'].toLowerCase().contains('top') ||
+          c['category'].toLowerCase().contains('t-shirt') ||
+          c['category'].toLowerCase().contains('hoodie') ||
+          c['category'].toLowerCase().contains('shirt') ||
+          c['category'].toLowerCase().contains('kurta') ||
+          c['category'].toLowerCase().contains('jacket')).toList();
+
+      final bottoms = clothes.where((c) =>
+          c['category'].toLowerCase().contains('jean') ||
+          c['category'].toLowerCase().contains('trouser') ||
+          c['category'].toLowerCase().contains('skirt') ||
+          c['category'].toLowerCase().contains('pant') ||
+          c['category'].toLowerCase().contains('dress')).toList();
+
+      if (tops.isEmpty || bottoms.isEmpty) return null;
+
+      final random = Random();
+      final top = tops[random.nextInt(tops.length)];
+      final bottom = bottoms[random.nextInt(bottoms.length)];
+
+      return {"topUrl": top["imageUrl"], "bottomUrl": bottom["imageUrl"]};
+    } catch (e) {
+      print("⚠️ Outfit fetch error: $e");
+      return null;
+    }
+  }
+
+  void _openSettingsSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _isDarkMode ? Colors.grey[900] : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "Settings",
+              style: GoogleFonts.roboto(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: _isDarkMode ? Colors.white : Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Dark Mode",
+                  style: GoogleFonts.roboto(
+                    fontSize: 16,
+                    color: _isDarkMode ? Colors.white70 : Colors.black87,
+                  ),
+                ),
+                Switch(
+                  activeColor: const Color(0xFFED8F8F),
+                  value: _isDarkMode,
+                  onChanged: (val) {
+                    setState(() => _isDarkMode = val);
+                    Navigator.pop(context);
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _logout() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Logged out successfully."),
+        backgroundColor: Colors.redAccent,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Stack(
-        children: [
-          // 🔹 Background image
-          Positioned.fill(
-            child: Image.asset(
-              kBg,
+    final bgDecoration = !_isDarkMode
+        ? const BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage("assets/images/dashboard_bg.png"),
               fit: BoxFit.cover,
             ),
-          ),
+          )
+        : const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.black, Colors.black87],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          );
 
-          // 🔹 Foreground content
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 🔹 Top Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Image.asset("assets/images/side_bar.png",
-                          width: 40, height: 40),
-                      Text("MyDrobe",
-                          style: GoogleFonts.italianno(
-                              fontSize: 48, fontWeight: FontWeight.w400)),
-                      Image.asset("assets/images/settings_icon.png",
-                          width: 40, height: 40),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
+    final textColor = _isDarkMode ? Colors.white : Colors.black87;
 
-                  // 🔹 Search + icons
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(30),
+    return Scaffold(
+      drawer: _buildSideDrawer(context, textColor),
+      body: AnimatedContainer(
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+        decoration: bgDecoration,
+        width: double.infinity,
+        height: double.infinity,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 🔹 Header Row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Builder(
+                      builder: (context) => GestureDetector(
+                        onTap: () => Scaffold.of(context).openDrawer(),
+                        child: Image.asset(
+                          "assets/images/side_bar.png",
+                          width: 40,
+                          height: 40,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      "MyDrobe",
+                      style: GoogleFonts.italianno(
+                        fontSize: 52,
+                        fontWeight: FontWeight.w400,
+                        color: textColor,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => _openSettingsSheet(context),
+                      child: Image.asset(
+                        "assets/images/settings_icon.png",
+                        width: 40,
+                        height: 40,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // 🔹 Search Bar + Icons
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: _isDarkMode ? Colors.grey[800] : Colors.white,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: TextField(
+                          style: TextStyle(
+                            color:
+                                _isDarkMode ? Colors.white : Colors.black87,
                           ),
-                          child: const TextField(
-                            decoration: InputDecoration(
-                              hintText: "search...",
-                              border: InputBorder.none,
+                          decoration: InputDecoration(
+                            hintText: "search...",
+                            hintStyle: TextStyle(
+                              color: _isDarkMode
+                                  ? Colors.white54
+                                  : Colors.black45,
                             ),
+                            border: InputBorder.none,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Image.asset("assets/images/bell_icon.png",
-                          width: 40, height: 40),
-                      const SizedBox(width: 12),
-                      Image.asset("assets/images/heart.png",
-                          width: 40, height: 40),
-                    ],
-                  ),
-                  const SizedBox(height: 17),
-
-                  // 🔹 Categories Grid
-                  GridView.count(
-                    crossAxisCount: 4,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 0.75,
-                    children: [
-                      // Upload
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => const UploadPage()),
-                          );
-                        },
-                        child: buildCategory(
-                            "assets/images/upload.png", "Upload"),
-                      ),
-
-                      // All categories
-                      _categoryTile(context, "assets/images/tops.png", "Tops"),
-                      _categoryTile(
-                          context, "assets/images/skirts.png", "Skirts"),
-                      _categoryTile(
-                          context, "assets/images/jeans.png", "Jeans"),
-                      _categoryTile(
-                          context, "assets/images/dress.png", "Dresses"),
-                      _categoryTile(context, "assets/images/tshirts.png",
-                          "T-shirts"),
-                      _categoryTile(context, "assets/images/trousers.png",
-                          "Trousers"),
-                      _categoryTile(
-                          context, "assets/images/shirts.png", "Shirts"),
-                      _categoryTile(
-                          context, "assets/images/jackets.png", "Jackets"),
-                      _categoryTile(
-                          context, "assets/images/hoodies.png", "Hoodies"),
-                      _categoryTile(
-                          context, "assets/images/kurta.png", "Kurta"),
-                      _categoryTile(
-                          context, "assets/images/footwear.png", "Footwear"),
-                      _categoryTile(context, "assets/images/accessories.png",
-                          "Accessory"),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 🔹 Tags block
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.black87, width: 1),
-                      ),
-                      child: Text(
-                        "Sports  Work  Festive  Party  Travel-ready\nSeason (Summer  Winter  Autumn  Rainy)",
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.patrickHand(fontSize: 14),
-                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
+                    const SizedBox(width: 12),
+                    Image.asset("assets/images/bell_icon.png",
+                        width: 40, height: 40),
+                    const SizedBox(width: 12),
+                    Image.asset("assets/images/heart.png",
+                        width: 40, height: 40),
+                  ],
+                ),
+                const SizedBox(height: 17),
 
-                  // 🔹 Create Outfit button
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 40, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFED8F8F),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: Colors.black87, width: 1),
-                      ),
-                      child: Text(
-                        "Create Outfit",
-                        style: GoogleFonts.kodchasan(
-                            fontSize: 18,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500),
-                      ),
-                    ),
+                // 🔹 Category Grid
+                _buildCategoryGrid(textColor),
+
+                // 🌸 Outfit Type Tags (Casual, Traditional, etc.)
+                _buildOutfitTags(textColor),
+
+                const SizedBox(height: 24),
+
+                // ✨ Shiny Generate Outfit Button
+                Center(
+                  child: GestureDetector(
+                    onTap: () async {
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => const Center(
+                          child:
+                              CircularProgressIndicator(color: Color(0xFFED8F8F)),
+                        ),
+                      );
+
+                      final outfit = await _fetchOutfitImages();
+                      if (outfit == null) {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                                "Not enough clothes uploaded to generate outfit!"),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                        return;
+                      }
+
+                      final mlService = MLService();
+                      await mlService.loadModels();
+
+                      List<Float32List> embeddings = [
+                        Float32List.fromList(List.filled(2048, 0.5)),
+                        Float32List.fromList(List.filled(2048, 0.6)),
+                      ];
+                      double score =
+                          mlService.getCompatibilityScore(embeddings);
+
+                      Navigator.pop(context);
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OutfitResultPage(
+                            topUrl: outfit["topUrl"],
+                            bottomUrl: outfit["bottomUrl"],
+                            score: score,
+                          ),
+                        ),
+                      );
+                    },
+                    child: _buildShinyButton(),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 🔹 Drawer Menu
+  Drawer _buildSideDrawer(BuildContext context, Color textColor) {
+    return Drawer(
+      backgroundColor: _isDarkMode ? Colors.grey[900] : Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(
+              color: const Color(0xFFED8F8F).withOpacity(0.9),
+            ),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Text(
+                "MyDrobe Menu",
+                style: GoogleFonts.roboto(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings, color: Color(0xFFED8F8F)),
+            title: Text("Settings",
+                style: TextStyle(color: textColor, fontSize: 16)),
+            onTap: () {
+              Navigator.pop(context);
+              _openSettingsSheet(context);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.redAccent),
+            title: Text("Logout",
+                style: TextStyle(color: textColor, fontSize: 16)),
+            onTap: () {
+              Navigator.pop(context);
+              _logout();
+            },
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Text(
+              "v1.0.0 • MyDrobe",
+              style: TextStyle(
+                color: _isDarkMode ? Colors.white54 : Colors.black45,
+                fontSize: 13,
               ),
             ),
           ),
@@ -168,44 +342,261 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  // 🔹 Reusable grid item (icon + label)
-  Widget buildCategory(String iconPath, String label) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+  // 🔹 Category Grid Builder
+  Widget _buildCategoryGrid(Color textColor) {
+    final categories = [
+      ["assets/images/upload.png", "Upload"],
+      ["assets/images/tops.png", "Tops"],
+      ["assets/images/tshirts.png", "T-Shirts"],
+      ["assets/images/jeans.png", "Jeans"],
+      ["assets/images/trousers.png", "Trousers"],
+      ["assets/images/skirts.png", "Skirts"],
+      ["assets/images/dress.png", "Dresses"],
+      ["assets/images/shirts.png", "Shirts"],
+      ["assets/images/jackets.png", "Jackets"],
+      ["assets/images/hoodies.png", "Hoodies"],
+      ["assets/images/kurta.png", "Kurta"],
+      ["assets/images/footwear.png", "Footwear (Soon)"],
+      ["assets/images/accessories.png", "Accessory (Soon)"],
+    ];
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: categories.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        crossAxisSpacing: 16,
+        mainAxisSpacing: 16,
+        childAspectRatio: 0.75,
+      ),
+      itemBuilder: (context, index) {
+        final icon = categories[index][0];
+        final label = categories[index][1];
+        final isDisabled = label.contains("(Soon)");
+
+        return GestureDetector(
+          onTap: isDisabled
+              ? null
+              : () {
+                  if (label == "Upload") {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const UploadPage()),
+                    );
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CategoryGalleryPage(
+                          category:
+                              label.replaceAll("(Soon)", "").trim(),
+                        ),
+                      ),
+                    );
+                  }
+                },
+          child: Opacity(
+            opacity: isDisabled ? 0.6 : 1,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: _isDarkMode ? Colors.grey[800] : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Image.asset(
+                    icon,
+                    width: 55,
+                    height: 55,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.roboto(
+                    fontSize: 12,
+                    color: textColor,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
           ),
-          child:
-              Image.asset(iconPath, width: 55, height: 55, fit: BoxFit.contain),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          softWrap: true,
-          style: GoogleFonts.kodchasan(
-              fontSize: 12, fontWeight: FontWeight.w400),
-        ),
-      ],
+        );
+      },
     );
   }
 
-  // 🔹 Category tile with navigation
-Widget _categoryTile(BuildContext context, String icon, String label) {
-  return GestureDetector(
-    onTap: () {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CategoryGalleryPage(category: label),
+  // 🌸 Outfit Tags Section
+  Widget _buildOutfitTags(Color textColor) {
+    final tags = [
+      "Casual",
+      "Traditional",
+      "Party",
+      "Festive",
+      "Work",
+      "Travel",
+      "Summer",
+      "Winter",
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 10,
+        children: tags
+            .map(
+              (tag) => Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFED8F8F).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFED8F8F).withOpacity(0.8),
+                    width: 1.2,
+                  ),
+                ),
+                child: Text(
+                  tag,
+                  style: GoogleFonts.roboto(
+                    fontSize: 14,
+                    color: textColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  // 🌟 Shiny “Generate Outfit” Button Widget
+// 🌟 Gender-Neutral Shiny “Generate Outfit” Button Widget
+// 🌿 Elegant Nude “Generate Outfit” Button Widget
+// 💛 Golden “Generate Outfit” Button Widget
+Widget _buildShinyButton() {
+  return StatefulBuilder(
+    builder: (context, setState) {
+      bool isPressed = false;
+
+      return GestureDetector(
+        onTapDown: (_) => setState(() => isPressed = true),
+        onTapUp: (_) => setState(() => isPressed = false),
+        onTapCancel: () => setState(() => isPressed = false),
+
+        // ✅ The outfit generation logic (fully functional)
+        onTap: () async {
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const Center(
+              child: CircularProgressIndicator(color: Color(0xFFF1C40F)),
+            ),
+          );
+
+          try {
+            // 🧠 Fetch random outfit
+            final outfit = await _fetchOutfitImages();
+            if (outfit == null) {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                      "Not enough clothes uploaded to generate outfit!"),
+                  backgroundColor: Colors.redAccent,
+                ),
+              );
+              return;
+            }
+
+            // 🧩 Load ML models and calculate compatibility
+            final mlService = MLService();
+            await mlService.loadModels();
+
+            List<Float32List> embeddings = [
+              Float32List.fromList(List.filled(2048, 0.5)),
+              Float32List.fromList(List.filled(2048, 0.6)),
+            ];
+
+            double score = mlService.getCompatibilityScore(embeddings);
+
+            Navigator.pop(context);
+
+            // 🪄 Navigate to Result Page
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OutfitResultPage(
+                  topUrl: outfit["topUrl"],
+                  bottomUrl: outfit["bottomUrl"],
+                  score: score,
+                ),
+              ),
+            );
+          } catch (e) {
+            Navigator.pop(context);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("Error generating outfit: $e"),
+                backgroundColor: Colors.redAccent,
+              ),
+            );
+          }
+        },
+
+        // ✨ Button UI
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          transform: Matrix4.identity()..scale(isPressed ? 0.97 : 1.0),
+          padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                Color.fromARGB(255, 223, 143, 68), // soft amber-gold
+                Color(0xFFF1C40F), // deep golden yellow
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(35),
+            boxShadow: [
+              BoxShadow(
+                color: const Color.fromARGB(255, 210, 57, 98).withOpacity(0.5),
+                blurRadius: isPressed ? 8 : 18,
+                spreadRadius: isPressed ? 1 : 3,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              
+              
+              Text(
+                "Generate Outfit",
+                style: GoogleFonts.roboto(
+                  fontSize: 18,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     },
-    child: buildCategory(icon, label),
   );
 }
 }

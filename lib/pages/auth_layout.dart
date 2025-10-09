@@ -37,7 +37,7 @@ class AuthLayout extends StatelessWidget {
         Text(
           'MyDrobe',
           style: GoogleFonts.italianno(
-            fontSize: 72,
+            fontSize: 85,
             fontWeight: FontWeight.w400,
             color: Colors.black,
             height: 1.2,
@@ -51,7 +51,7 @@ class AuthLayout extends StatelessWidget {
           title,
           textAlign: TextAlign.center,
           style: GoogleFonts.kodchasan(
-            fontSize: 24,
+            fontSize: 27,
             fontWeight: FontWeight.w500,
             color: const Color(0xFF6C453B),
           ),
@@ -62,7 +62,7 @@ class AuthLayout extends StatelessWidget {
         // Page-specific content
         child,
 
-        const SizedBox(height: 40),
+        const SizedBox(height: 70),
       ],
     );
   }

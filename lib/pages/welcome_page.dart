@@ -12,7 +12,7 @@ class WelcomePage extends StatelessWidget {
     return Scaffold(
       body: Stack(
         children: [
-          // Page-specific background
+          // 🌸 Background
           Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
@@ -21,10 +21,11 @@ class WelcomePage extends StatelessWidget {
               ),
             ),
           ),
-          // Optional soft overlay so text pops
+
+          // 🩵 Light overlay to make content stand out
           Container(color: Colors.white.withOpacity(0.25)),
 
-          // Foreground content (header + page body)
+          // 🌟 Foreground content
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -32,7 +33,7 @@ class WelcomePage extends StatelessWidget {
                 title: "Your Personal AI Stylist",
                 child: Column(
                   children: [
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 50),
                     _buildButton(
                       text: "Get Started",
                       onTap: () {
@@ -62,28 +63,45 @@ class WelcomePage extends StatelessWidget {
     );
   }
 
+  // ✨ Button with shadow, border, and tap animation
   Widget _buildButton({required String text, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(50),
-          border: Border.all(color: Colors.white, width: 2),
-        ),
-        child: Center(
-          child: Text(
-            text,
-            style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF6C3F34),
+    return StatefulBuilder(
+      builder: (context, setState) {
+        bool isPressed = false;
+
+        return GestureDetector(
+          onTapDown: (_) => setState(() => isPressed = true),
+          onTapUp: (_) => setState(() => isPressed = false),
+          onTapCancel: () => setState(() => isPressed = false),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            transform: Matrix4.identity()..scale(isPressed ? 0.97 : 1.0),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(50),
+              border: Border.all(
+                color: const Color(0xFFDDD5C7), // soft nude border
+                width: 1.5,
+              ),
+       
+            ),
+            child: Center(
+              child: Text(
+                text,
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF6C3F34), // rich coffee brown
+                  letterSpacing: 0.3,
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
