@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mydrobe/pages/upload_page.dart';
+import 'package:mydrobe/pages/category_gallery_page.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -9,20 +11,16 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Let the background image be visible edge-to-edge
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          // 🔹 Background image (fills screen)
+          // 🔹 Background image
           Positioned.fill(
             child: Image.asset(
               kBg,
               fit: BoxFit.cover,
             ),
           ),
-
-          // (Optional) soft white veil to keep text readable
-          // Positioned.fill(child: ColoredBox(color: Colors.white.withOpacity(0.08))),
 
           // 🔹 Foreground content
           SafeArea(
@@ -31,19 +29,22 @@ class DashboardPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top Row
+                  // 🔹 Top Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Image.asset("assets/images/side_bar.png", width: 40, height: 40),
+                      Image.asset("assets/images/side_bar.png",
+                          width: 40, height: 40),
                       Text("MyDrobe",
-                          style: GoogleFonts.italianno(fontSize: 48, fontWeight: FontWeight.w400)),
-                      Image.asset("assets/images/settings_icon.png", width: 40, height: 40),
+                          style: GoogleFonts.italianno(
+                              fontSize: 48, fontWeight: FontWeight.w400)),
+                      Image.asset("assets/images/settings_icon.png",
+                          width: 40, height: 40),
                     ],
                   ),
                   const SizedBox(height: 10),
 
-                  // Search + icons
+                  // 🔹 Search + icons
                   Row(
                     children: [
                       Expanded(
@@ -62,14 +63,16 @@ class DashboardPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Image.asset("assets/images/bell_icon.png", width: 40, height: 40),
+                      Image.asset("assets/images/bell_icon.png",
+                          width: 40, height: 40),
                       const SizedBox(width: 12),
-                      Image.asset("assets/images/heart.png", width: 40, height: 40),
+                      Image.asset("assets/images/heart.png",
+                          width: 40, height: 40),
                     ],
                   ),
                   const SizedBox(height: 17),
 
-                  // Categories grid
+                  // 🔹 Categories Grid
                   GridView.count(
                     crossAxisCount: 4,
                     shrinkWrap: true,
@@ -78,24 +81,48 @@ class DashboardPage extends StatelessWidget {
                     mainAxisSpacing: 16,
                     childAspectRatio: 0.75,
                     children: [
-                      buildCategory("assets/images/upload.png", "Upload"),
-                      buildCategory("assets/images/tops.png", "Tops"),
-                      buildCategory("assets/images/skirts.png", "Skirts"),
-                      buildCategory("assets/images/jeans.png", "Jeans"),
-                      buildCategory("assets/images/dress.png", "Dresses"),
-                      buildCategory("assets/images/tshirts.png", "T-shirts"),
-                      buildCategory("assets/images/trousers.png", "Trousers"),
-                      buildCategory("assets/images/shirts.png", "Shirts"),
-                      buildCategory("assets/images/jackets.png", "Jackets"),
-                      buildCategory("assets/images/hoodies.png", "Hoodies"),
-                      buildCategory("assets/images/kurta.png", "Kurta"),
-                      buildCategory("assets/images/footwear.png", "Footwear"),
-                      buildCategory("assets/images/accessories.png", "Accessory"),
+                      // Upload
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const UploadPage()),
+                          );
+                        },
+                        child: buildCategory(
+                            "assets/images/upload.png", "Upload"),
+                      ),
+
+                      // All categories
+                      _categoryTile(context, "assets/images/tops.png", "Tops"),
+                      _categoryTile(
+                          context, "assets/images/skirts.png", "Skirts"),
+                      _categoryTile(
+                          context, "assets/images/jeans.png", "Jeans"),
+                      _categoryTile(
+                          context, "assets/images/dress.png", "Dresses"),
+                      _categoryTile(context, "assets/images/tshirts.png",
+                          "T-shirts"),
+                      _categoryTile(context, "assets/images/trousers.png",
+                          "Trousers"),
+                      _categoryTile(
+                          context, "assets/images/shirts.png", "Shirts"),
+                      _categoryTile(
+                          context, "assets/images/jackets.png", "Jackets"),
+                      _categoryTile(
+                          context, "assets/images/hoodies.png", "Hoodies"),
+                      _categoryTile(
+                          context, "assets/images/kurta.png", "Kurta"),
+                      _categoryTile(
+                          context, "assets/images/footwear.png", "Footwear"),
+                      _categoryTile(context, "assets/images/accessories.png",
+                          "Accessory"),
                     ],
                   ),
                   const SizedBox(height: 24),
 
-                  // Tags block
+                  // 🔹 Tags block
                   Center(
                     child: Container(
                       padding: const EdgeInsets.all(12),
@@ -113,10 +140,11 @@ class DashboardPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
 
-                  // Create Outfit
+                  // 🔹 Create Outfit button
                   Center(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 40, vertical: 12),
                       decoration: BoxDecoration(
                         color: const Color(0xFFED8F8F),
                         borderRadius: BorderRadius.circular(30),
@@ -124,9 +152,10 @@ class DashboardPage extends StatelessWidget {
                       ),
                       child: Text(
                         "Create Outfit",
-                        style: GoogleFonts.kodchasan(fontSize: 18,
-                        color: Colors.white,
-                         fontWeight: FontWeight.w500),
+                        style: GoogleFonts.kodchasan(
+                            fontSize: 18,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500),
                       ),
                     ),
                   ),
@@ -139,7 +168,7 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  // Reusable grid item
+  // 🔹 Reusable grid item (icon + label)
   Widget buildCategory(String iconPath, String label) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -150,16 +179,33 @@ class DashboardPage extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Image.asset(iconPath, width: 55, height: 55, fit: BoxFit.contain),
+          child:
+              Image.asset(iconPath, width: 55, height: 55, fit: BoxFit.contain),
         ),
         const SizedBox(height: 6),
         Text(
           label,
           textAlign: TextAlign.center,
           softWrap: true,
-          style: GoogleFonts.kodchasan(fontSize: 12, fontWeight: FontWeight.w400),
+          style: GoogleFonts.kodchasan(
+              fontSize: 12, fontWeight: FontWeight.w400),
         ),
       ],
     );
   }
+
+  // 🔹 Category tile with navigation
+Widget _categoryTile(BuildContext context, String icon, String label) {
+  return GestureDetector(
+    onTap: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CategoryGalleryPage(category: label),
+        ),
+      );
+    },
+    child: buildCategory(icon, label),
+  );
+}
 }

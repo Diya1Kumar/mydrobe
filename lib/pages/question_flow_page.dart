@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'questions_widgets.dart'; // uses: PillOption, PrimaryButton, ArrowNext
-import 'package:flutter/services.dart' show rootBundle; // <-- needed for AssetManifest access
-import 'dashboard.dart'; // <-- make sure this exists
+import 'questions_widgets.dart'; 
+import 'package:flutter/services.dart' show rootBundle; 
+import 'dashboard.dart'; 
 
-/// Full questionnaire flow with your own background image,
-/// hardware back support, and on-screen Back/Next controls.
+
 class QuestionFlowPage extends StatefulWidget {
   const QuestionFlowPage({super.key});
   
