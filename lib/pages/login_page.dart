@@ -1,7 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_layout.dart';
 import 'all_set_page.dart';
+import 'signup_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,6 +20,39 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscure = true;
 
   static const Color kBrown = Color(0xFF8B5E55);
+  final String baseUrl = "http://192.168.29.232:5050";
+
+  Future<void> _login() async {
+    try {
+      final res = await http.post(
+        Uri.parse("$baseUrl/api/auth/login"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "email": _emailCtrl.text.trim(),
+          "password": _passCtrl.text,
+        }),
+      );
+
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data["success"] == true) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString("auth_token", data["token"]);
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AllSetPage()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data["message"] ?? "Invalid credentials")),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Network error")),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,21 +86,12 @@ class _LoginPageState extends State<LoginPage> {
                       hint: "Enter your password",
                       password: true,
                       obscure: _obscure,
-                      onToggle: () =>
-                          setState(() => _obscure = !_obscure),
+                      onToggle: () => setState(() => _obscure = !_obscure),
                     ),
                     const SizedBox(height: 30),
                     Center(
                       child: ElevatedButton(
-                        onPressed: () {
-                          // For presentation: just move forward
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const AllSetPage(),
-                            ),
-                          );
-                        },
+                        onPressed: _login,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: kBrown,
                           shape: const StadiumBorder(),
@@ -79,6 +107,25 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const SignUpPage()),
+                          );
+                        },
+                        child: Text(
+                          "Don’t have an account? Sign Up",
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    )
                   ],
                 ),
               ),
@@ -91,9 +138,11 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8, top: 18),
-        child: Text(text,
-            style: GoogleFonts.poppins(
-                fontSize: 18, fontWeight: FontWeight.w500)),
+        child: Text(
+          text,
+          style:
+              GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w500),
+        ),
       );
 
   Widget _field({

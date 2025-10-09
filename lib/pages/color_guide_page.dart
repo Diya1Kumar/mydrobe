@@ -34,17 +34,18 @@ class ColorGuidePage extends StatelessWidget {
                     const SizedBox(height: 120),
                     Text("Color Guide",
                         style: GoogleFonts.kodchasan(
-                          fontSize: 34,
+                          fontSize: 42,
                           fontWeight: FontWeight.w700,
                           color: Colors.black,
                         )),
-                    const SizedBox(height: 70),
+                    const SizedBox(height: 50),
                     Text(
                       "Enhance your natural beauty\nwith colors tailored to you!",
                       textAlign: TextAlign.center,
                       style: GoogleFonts.kodchasan(
-                        fontSize: 20,
+                        fontSize: 25,
                         color: Colors.black87,
+                        fontWeight: FontWeight.w500
                       ),
                     ),
                     const SizedBox(height: 80),
@@ -52,8 +53,9 @@ class ColorGuidePage extends StatelessWidget {
                       "Get your personal color palette",
                       textAlign: TextAlign.center,
                       style: GoogleFonts.kodchasan(
-                        fontSize: 18,
+                        fontSize: 20,
                         color: Colors.black87,
+                        fontWeight: FontWeight.w600
                       ),
                     ),
                     const SizedBox(height: 90),
@@ -73,11 +75,11 @@ class ColorGuidePage extends StatelessWidget {
                         backgroundColor: kBrown,
                         shape: const StadiumBorder(),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 10),
+                            horizontal: 30, vertical: 10),
                       ),
                       child: Text("Let’s Start",
                           style: GoogleFonts.kodchasan(
-                            fontSize: 18,
+                            fontSize: 22,
                             color: Colors.white,
                           )),
                     ),

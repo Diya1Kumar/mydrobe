@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 class UploadService {
-  final String baseUrl = 'http://192.168.29.232:5050'; // 👈 your Mac IP
+  final String baseUrl = "http://192.168.29.232:5050"; // 👈 your Mac IP
 
   Future<void> uploadCloth({
     required String userId,

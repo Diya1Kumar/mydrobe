@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'questions_widgets.dart'; 
-import 'package:flutter/services.dart' show rootBundle; 
-import 'dashboard.dart'; 
-
+import 'questions_widgets.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'dashboard.dart';
 
 class QuestionFlowPage extends StatefulWidget {
   const QuestionFlowPage({super.key});
-  
+
   @override
   State<QuestionFlowPage> createState() => _QuestionFlowPageState();
 }
@@ -32,14 +31,15 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
     debugAsset('assets/images/hourglass.png');
     debugAsset('assets/images/oval.png');
   }
-Future<void> debugAsset(String path) async {
-  final manifest = await rootBundle.loadString('AssetManifest.json');
-  if (manifest.contains(path)) {
-    debugPrint('✅ In bundle: $path');
-  } else {
-    debugPrint('❌ NOT in bundle: $path');
+
+  Future<void> debugAsset(String path) async {
+    final manifest = await rootBundle.loadString('AssetManifest.json');
+    if (manifest.contains(path)) {
+      debugPrint('✅ In bundle: $path');
+    } else {
+      debugPrint('❌ NOT in bundle: $path');
+    }
   }
-}
 
   static const _brandBrown = Color(0xFF8B5E55);
 
@@ -124,6 +124,7 @@ Future<void> debugAsset(String path) async {
           title:
               'When did you last feel truly satisfied with your overall look and style?',
           options: const [
+            'I`m always satisfied',
             'Less than a year ago',
             '2–3 years ago',
             'More than 5 years ago',
@@ -156,6 +157,7 @@ Future<void> debugAsset(String path) async {
           onNext: _guardNext(skin),
         );
 
+      
       case 5:
         return _QuestionScaffold(
           key: const ValueKey('q5'),
@@ -165,7 +167,15 @@ Future<void> debugAsset(String path) async {
           selected: gender,
           onSelect: (v) => setState(() => gender = v),
           onBack: back,
-          onNext: _guardNext(gender),
+          onNext: () {
+            if (gender == null) return;
+            // 🚀 If male, skip body shape
+            if (gender == 'Male') {
+              setState(() => step = 7); // jump straight to decoded
+            } else {
+              next(); // go to body shape
+            }
+          },
         );
 
       case 6:
@@ -179,10 +189,7 @@ Future<void> debugAsset(String path) async {
 
       case 7:
       default:
-        return const _Decoded(
-          key: ValueKey('final'),
-        );
-
+        return const _Decoded(key: ValueKey('final'));
     }
   }
 }
@@ -359,23 +366,26 @@ class _BodyShape extends StatelessWidget {
   Widget build(BuildContext context) {
     // Strongly type this for safety.
     const List<Map<String, String>> shapes = [
-      {'label': 'APPLE',               'asset': 'assets/images/apple.png'},
-      {'label': 'INVERTED TRIANGLE',   'asset': 'assets/images/triangle.png'},
-      {'label': 'PEAR / TRIANGLE',     'asset': 'assets/images/pear.png'},
-      {'label': 'RECTANGLE',           'asset': 'assets/images/rectangle.png'},
-      {'label': 'HOURGLASS',           'asset': 'assets/images/hourglass.png'},
-      {'label': 'OVAL',                'asset': 'assets/images/oval.png'},
+      {'label': 'APPLE', 'asset': 'assets/images/apple.png'},
+      {'label': 'INVERTED TRIANGLE', 'asset': 'assets/images/triangle.png'},
+      {'label': 'PEAR / TRIANGLE', 'asset': 'assets/images/pear.png'},
+      {'label': 'RECTANGLE', 'asset': 'assets/images/rectangle.png'},
+      {'label': 'HOURGLASS', 'asset': 'assets/images/hourglass.png'},
+      {'label': 'OVAL', 'asset': 'assets/images/oval.png'},
     ];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       child: Column(
         children: [
-          Text('About you', style: GoogleFonts.kodchasan(fontSize: 16)),
+          Text('About you', style: GoogleFonts.kodchasan(fontSize: 18)),
           const SizedBox(height: 14),
           Text(
             'What is your body shape?',
-            style: GoogleFonts.kodchasan(fontSize: 19, fontWeight: FontWeight.w600),
+            style: GoogleFonts.kodchasan(
+              fontSize: 19,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 18),
 
@@ -416,12 +426,7 @@ class _BodyShape extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      Expanded(
-                        child: Image.asset(
-                          asset,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
+                      Expanded(child: Image.asset(asset, fit: BoxFit.contain)),
                       const SizedBox(height: 8),
                       Text(
                         label,
@@ -452,7 +457,6 @@ class _BodyShape extends StatelessWidget {
     );
   }
 }
-
 
 /// ----------------------------------
 /// Final “We’ve decoded your style”
@@ -546,7 +550,6 @@ class _DecodedState extends State<_Decoded> {
     );
   }
 }
-
 
 /// ----------------------
 /// Back arrow (local UI)

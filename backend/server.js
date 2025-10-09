@@ -3,6 +3,11 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { connectDB } from "./config/db.js";
 import clothRoutes from "./routes/clothRoutes.js";
+// add near other imports
+import authRoutes from "./routes/authRoutes.js";
+
+// after app.use(express.json()) and cors()
+
 
 dotenv.config();
 connectDB();
@@ -18,7 +23,7 @@ app.use(cors({
 
 // ✅ JSON PARSER SECOND
 app.use(express.json());
-
+app.use("/api/auth", authRoutes);
 // ✅ DEBUG LOGGER (optional)
 app.use((req, res, next) => {
   console.log(`➡️ ${req.method} ${req.originalUrl}`);

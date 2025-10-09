@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'auth_layout.dart';
+import 'package:http/http.dart' as http;
 import 'login_page.dart';
+import 'auth_layout.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -22,17 +24,49 @@ class _SignUpPageState extends State<SignUpPage> {
   int _step = 1;
 
   static const Color kBrown = Color(0xFF8B5E55);
+  final String baseUrl = "http://192.168.29.232:5050";
 
-  void _goNext() {
-    setState(() => _step = 2);
-  }
+  void _goNext() => setState(() => _step = 2);
 
-  void _register() {
-    // For presentation only
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-    );
+  Future<void> _register() async {
+    try {
+      if (_passCtrl.text != _confirmCtrl.text) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Passwords do not match")),
+        );
+        return;
+      }
+
+      final res = await http.post(
+        Uri.parse("$baseUrl/api/auth/signup"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "name": _nameCtrl.text.trim(),
+          "phone": _phoneCtrl.text.trim(),
+          "email": _emailCtrl.text.trim(),
+          "password": _passCtrl.text,
+        }),
+      );
+
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data["success"] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Account created successfully!")),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginPage()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(data["message"] ?? "Signup failed")),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Network error")),
+      );
+    }
   }
 
   @override
@@ -132,9 +166,11 @@ class _SignUpPageState extends State<SignUpPage> {
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8, top: 18),
-        child: Text(text,
-            style: GoogleFonts.poppins(
-                fontSize: 18, fontWeight: FontWeight.w500)),
+        child: Text(
+          text,
+          style:
+              GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w500),
+        ),
       );
 
   Widget _field({

@@ -23,7 +23,7 @@ class WelcomePage extends StatelessWidget {
           ),
 
           // 🩵 Light overlay to make content stand out
-          Container(color: Colors.white.withOpacity(0.25)),
+         
 
           // 🌟 Foreground content
           SafeArea(
