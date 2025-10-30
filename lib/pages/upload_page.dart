@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mydrobe/services/upload_services.dart'; // 👈 Add this import
+import 'package:shared_preferences/shared_preferences.dart';
 
 class UploadPage extends StatefulWidget {
   const UploadPage({super.key});
@@ -15,6 +16,7 @@ class UploadPage extends StatefulWidget {
 class _UploadPageState extends State<UploadPage> {
   final ImagePicker _picker = ImagePicker();
   File? _capturedImage;
+  String? _userId;
 
   final List<Map<String, String>> categories = [
     {"label": "Tops", "icon": "assets/images/tops.png"},
@@ -31,9 +33,33 @@ class _UploadPageState extends State<UploadPage> {
     {"label": "Accessory", "icon": "assets/images/accessories.png"},
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadUserId();
+  }
+
+  Future<void> _loadUserId() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _userId = prefs.getString('user_id');
+    });
+  }
+
   /// ✅ Function: Open camera, save locally, and upload to backend
   Future<void> _captureImage(String category) async {
     try {
+      if (_userId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please log in again to upload outfits.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
       // 1️⃣ Capture photo from camera
       final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
       if (photo == null) return;
@@ -55,12 +81,13 @@ class _UploadPageState extends State<UploadPage> {
       // 4️⃣ Upload to backend
       final uploadService = UploadService();
       await uploadService.uploadCloth(
-        userId: 'user123', // (later replace with real logged-in user ID)
+        userId: _userId!,
         category: category,
         imageFile: File(filePath),
       );
 
       // 5️⃣ Confirmation Snackbar
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('✅ Uploaded and saved in $category folder!'),
@@ -69,6 +96,7 @@ class _UploadPageState extends State<UploadPage> {
       );
     } catch (e) {
       print('⚠️ Error capturing or uploading image: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('❌ Failed to upload. Check connection.'),

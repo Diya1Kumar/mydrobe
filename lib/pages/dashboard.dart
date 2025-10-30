@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
-import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mydrobe/constants/outfit_categories.dart';
 import 'package:mydrobe/pages/upload_page.dart';
 import 'package:mydrobe/pages/category_gallery_page.dart';
 import 'package:mydrobe/pages/outfit_result_page.dart';
@@ -22,6 +22,9 @@ class _DashboardPageState extends State<DashboardPage> {
   final String baseUrl = "http://10.61.169.242:5050";
   String? _userId;
   bool _isDarkMode = false;
+  final MLService _mlService = MLService();
+  static const int _maxItemsPerCategory = 8;
+  String _selectedOutfitType = "Casual";
 
   @override
   void initState() {
@@ -37,45 +40,127 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
-  // 🧠 Fetch outfit items dynamically from backend
-  Future<Map<String, dynamic>?> _fetchOutfitImages() async {
+  // 🧠 Generate the best outfit suggestion using the ML models
+  Future<Map<String, dynamic>> _generateOutfitSuggestion() async {
+    Map<String, dynamic>? fallbackPair;
     try {
       if (_userId == null) {
         debugPrint('⚠️ Cannot fetch outfits without a user ID.');
-        return null;
+        return {"error": true};
       }
 
       final response =
           await http.get(Uri.parse('$baseUrl/api/clothes/$_userId'));
-      if (response.statusCode != 200) return null;
+      if (response.statusCode != 200) {
+        return {"error": true};
+      }
 
       final List<dynamic> clothes = jsonDecode(response.body);
 
-      final tops = clothes.where((c) =>
-          c['category'].toLowerCase().contains('top') ||
-          c['category'].toLowerCase().contains('t-shirt') ||
-          c['category'].toLowerCase().contains('hoodie') ||
-          c['category'].toLowerCase().contains('shirt') ||
-          c['category'].toLowerCase().contains('kurta') ||
-          c['category'].toLowerCase().contains('jacket')).toList();
+      bool matchesCategory(Map<String, dynamic> item, List<String> keywords) {
+        final rawCategory = (item['category'] ?? '').toString().toLowerCase();
+        final normalized = rawCategory.replaceAll(RegExp(r'[^a-z]'), '');
+        return keywords.any((keyword) =>
+            rawCategory.contains(keyword) || normalized.contains(keyword));
+      }
 
-      final bottoms = clothes.where((c) =>
-          c['category'].toLowerCase().contains('jean') ||
-          c['category'].toLowerCase().contains('trouser') ||
-          c['category'].toLowerCase().contains('skirt') ||
-          c['category'].toLowerCase().contains('pant') ||
-          c['category'].toLowerCase().contains('dress')).toList();
+      final outfitConfig = kOutfitCategoryMap[_selectedOutfitType];
+      final topKeywords =
+          outfitConfig?['tops'] ?? kDefaultTopKeywords;
+      final bottomKeywords =
+          outfitConfig?['bottoms'] ?? kDefaultBottomKeywords;
 
-      if (tops.isEmpty || bottoms.isEmpty) return null;
+      List<dynamic> tops =
+          clothes.where((item) => matchesCategory(item, topKeywords)).toList();
+      List<dynamic> bottoms = clothes
+          .where((item) => matchesCategory(item, bottomKeywords))
+          .toList();
 
-      final random = Random();
-      final top = tops[random.nextInt(tops.length)];
-      final bottom = bottoms[random.nextInt(bottoms.length)];
+      String? firstImageUrl(List<dynamic> items) {
+        for (final item in items) {
+          final url = item["imageUrl"];
+          if (url is String && url.isNotEmpty) {
+            return url;
+          }
+        }
+        return null;
+      }
 
-      return {"topUrl": top["imageUrl"], "bottomUrl": bottom["imageUrl"]};
+      debugPrint(
+          '🧥 Wardrobe stats ($_selectedOutfitType) → total:${clothes.length} tops:${tops.length} bottoms:${bottoms.length}');
+
+      if (tops.isEmpty || bottoms.isEmpty) {
+        return fallbackPair ?? {"insufficient": true};
+      }
+
+      final limitedTops = tops.take(_maxItemsPerCategory).toList();
+      final limitedBottoms = bottoms.take(_maxItemsPerCategory).toList();
+
+      final fallbackTopUrl = firstImageUrl(limitedTops);
+      final fallbackBottomUrl = firstImageUrl(limitedBottoms);
+      if (fallbackTopUrl != null && fallbackBottomUrl != null) {
+        fallbackPair = {
+          "topUrl": fallbackTopUrl,
+          "bottomUrl": fallbackBottomUrl,
+          "score": 0.0,
+          "isFallback": true,
+          "outfitType": _selectedOutfitType,
+        };
+      }
+
+      await _mlService.loadModels();
+
+      final Map<String, Float32List> embeddingCache = {};
+
+      Future<Float32List?> embeddingFor(String url) async {
+        if (embeddingCache.containsKey(url)) {
+          return embeddingCache[url];
+        }
+        final embedding = await _mlService.embeddingFromImageUrl(url);
+        if (embedding != null) {
+          embeddingCache[url] = embedding;
+        }
+        return embedding;
+      }
+
+      double bestScore = -double.infinity;
+      Map<String, dynamic>? bestPair;
+
+      for (final top in limitedTops) {
+        final String topUrl = top["imageUrl"] as String? ?? "";
+        if (topUrl.isEmpty) continue;
+        final topEmbedding = await embeddingFor(topUrl);
+        if (topEmbedding == null) continue;
+
+        for (final bottom in limitedBottoms) {
+          final String bottomUrl = bottom["imageUrl"] as String? ?? "";
+          if (bottomUrl.isEmpty) continue;
+          final bottomEmbedding = await embeddingFor(bottomUrl);
+          if (bottomEmbedding == null) continue;
+
+          final score =
+              _mlService.getCompatibilityScore([topEmbedding, bottomEmbedding]);
+          if (score > bestScore) {
+            bestScore = score;
+            bestPair = {
+              "topUrl": topUrl,
+              "bottomUrl": bottomUrl,
+              "score": score,
+              "outfitType": _selectedOutfitType,
+            };
+          }
+        }
+      }
+
+      if (bestPair == null || !bestScore.isFinite) {
+        return fallbackPair ?? {"error": true};
+      }
+
+      bestPair["isFallback"] = false;
+      return bestPair;
     } catch (e) {
-      print("⚠️ Outfit fetch error: $e");
-      return null;
+      debugPrint("⚠️ Outfit suggestion error: $e");
+      return fallbackPair ?? {"error": true};
     }
   }
 
@@ -286,12 +371,12 @@ class _DashboardPageState extends State<DashboardPage> {
                         ),
                       );
 
-                      final outfit = await _fetchOutfitImages();
+                      final outfit = await _generateOutfitSuggestion();
+                      if (!context.mounted) return;
+                      Navigator.pop(context);
                       if (!context.mounted) return;
 
-                      if (outfit == null) {
-                        if (!context.mounted) return;
-                        Navigator.pop(context);
+                      if (outfit["insufficient"] == true) {
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -303,20 +388,22 @@ class _DashboardPageState extends State<DashboardPage> {
                         return;
                       }
 
-                      final mlService = MLService();
-                      await mlService.loadModels();
-                      if (!context.mounted) return;
+                      if (outfit["error"] == true ||
+                          outfit["topUrl"] == null ||
+                          outfit["bottomUrl"] == null) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content:
+                                Text("We couldn't generate an outfit right now. Please try again."),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                        return;
+                      }
 
-                      List<Float32List> embeddings = [
-                        Float32List.fromList(List.filled(2048, 0.5)),
-                        Float32List.fromList(List.filled(2048, 0.6)),
-                      ];
-                      double score =
-                          mlService.getCompatibilityScore(embeddings);
-
-                      if (!context.mounted) return;
-                      Navigator.pop(context);
-                      if (!context.mounted) return;
+                      final double score =
+                          (outfit["score"] as double?) ?? 0.0;
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -324,6 +411,8 @@ class _DashboardPageState extends State<DashboardPage> {
                             topUrl: outfit["topUrl"],
                             bottomUrl: outfit["bottomUrl"],
                             score: score,
+                            outfitType:
+                                (outfit["outfitType"] as String?) ?? _selectedOutfitType,
                           ),
                         ),
                       );
@@ -494,39 +583,63 @@ class _DashboardPageState extends State<DashboardPage> {
       "Party",
       "Festive",
       "Work",
-      "Travel",
       "Summer",
       "Winter",
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 13),
       child: Wrap(
         alignment: WrapAlignment.center,
         spacing: 8,
         runSpacing: 10,
         children: tags
             .map(
-              (tag) => Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFED8F8F).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFFED8F8F).withOpacity(0.8),
-                    width: 1.0,
+              (tag) {
+                final bool isSelected = tag == _selectedOutfitType;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _selectedOutfitType = tag;
+                    });
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? const Color(0xFFED8F8F)
+                          : const Color(0xFFED8F8F).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFFED8F8F)
+                            : const Color(0xFFED8F8F).withOpacity(0.6),
+                        width: 1.2,
+                      ),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color:
+                                    const Color(0xFFED8F8F).withOpacity(0.35),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      tag,
+                      style: GoogleFonts.roboto(
+                        fontSize: 14,
+                        color: isSelected ? Colors.white : textColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
-                child: Text(
-                  tag,
-                  style: GoogleFonts.roboto(
-                    fontSize: 14,
-                    color: textColor,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
+                );
+              },
             )
             .toList(),
       ),
@@ -568,13 +681,12 @@ Widget _buildShinyButton() {
           );
 
           try {
-            // 🧠 Fetch random outfit
-            final outfit = await _fetchOutfitImages();
+            final outfit = await _generateOutfitSuggestion();
             if (!context.mounted) return;
-            if (outfit == null) {
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              if (!context.mounted) return;
+            Navigator.pop(context);
+            if (!context.mounted) return;
+
+            if (outfit["insufficient"] == true) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
@@ -585,20 +697,20 @@ Widget _buildShinyButton() {
               return;
             }
 
-            // 🧩 Load ML models and calculate compatibility
-            final mlService = MLService();
-            await mlService.loadModels();
-            if (!context.mounted) return;
+            if (outfit["error"] == true ||
+                outfit["topUrl"] == null ||
+                outfit["bottomUrl"] == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                      "We couldn't generate an outfit right now. Please try again."),
+                  backgroundColor: Colors.redAccent,
+                ),
+              );
+              return;
+            }
 
-            List<Float32List> embeddings = [
-              Float32List.fromList(List.filled(2048, 0.5)),
-              Float32List.fromList(List.filled(2048, 0.6)),
-            ];
-
-            double score = mlService.getCompatibilityScore(embeddings);
-
-            Navigator.pop(context);
-            if (!context.mounted) return;
+            final double score = (outfit["score"] as double?) ?? 0.0;
 
             // 🪄 Navigate to Result Page
             Navigator.push(
@@ -608,13 +720,16 @@ Widget _buildShinyButton() {
                   topUrl: outfit["topUrl"],
                   bottomUrl: outfit["bottomUrl"],
                   score: score,
+                  outfitType:
+                      (outfit["outfitType"] as String?) ?? _selectedOutfitType,
                 ),
               ),
             );
           } catch (e) {
             if (!context.mounted) return;
-            Navigator.pop(context);
-            if (!context.mounted) return;
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            }
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text("Error generating outfit: $e"),

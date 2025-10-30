@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class CategoryGalleryPage extends StatefulWidget {
   final String category;
@@ -14,25 +15,46 @@ class CategoryGalleryPage extends StatefulWidget {
 class _CategoryGalleryPageState extends State<CategoryGalleryPage> {
   List<Map<String, dynamic>> clothes = [];
   bool isLoading = true;
+  String? _userId;
 
-final String baseUrl = "http://10.61.169.242:5050";
-  final String userId = 'user123'; // replace later with real userId
+  final String baseUrl = "http://10.61.169.242:5050";
+  String _normalizeCategory(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   @override
   void initState() {
     super.initState();
-    fetchImages();
+    _loadUserIdAndFetch();
+  }
+
+  Future<void> _loadUserIdAndFetch() async {
+    final prefs = await SharedPreferences.getInstance();
+    final storedUserId = prefs.getString('user_id');
+    if (!mounted) return;
+    setState(() {
+      _userId = storedUserId;
+    });
+    await fetchImages();
   }
 
   // 🧠 Fetch uploaded clothes from backend
   Future<void> fetchImages() async {
+    if (_userId == null) {
+      setState(() => isLoading = false);
+      return;
+    }
     setState(() => isLoading = true);
     try {
-      final response = await http.get(Uri.parse('$baseUrl/api/clothes/$userId'));
+      final response =
+          await http.get(Uri.parse('$baseUrl/api/clothes/$_userId'));
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
+        final targetCategory = _normalizeCategory(widget.category);
         final filtered = data
-            .where((item) => item['category'] == widget.category)
+            .where((item) {
+              final raw = (item['category'] ?? '').toString();
+              return _normalizeCategory(raw) == targetCategory;
+            })
             .map<Map<String, dynamic>>((item) => {
                   "_id": item["_id"],
                   "imageUrl": item["imageUrl"],
@@ -81,11 +103,12 @@ final String baseUrl = "http://10.61.169.242:5050";
       final response = await http.delete(Uri.parse('$baseUrl/api/clothes/$id'));
 
       if (response.statusCode == 200) {
+        if (!mounted) return;
         setState(() {
           clothes.removeWhere((item) => item["_id"] == id);
         });
 
-        // 💫 Custom delete success message
+        if (!mounted) return;
         final snackBar = SnackBar(
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -198,6 +221,23 @@ final String baseUrl = "http://10.61.169.242:5050";
                                 color: Color(0xFFED8F8F),
                               ),
                             )
+                          : _userId == null
+                              ? ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  children: const [
+                                    SizedBox(height: 120),
+                                    Center(
+                                      child: Text(
+                                        "Please log in again to view your wardrobe.",
+                                        style: TextStyle(
+                                          color: Colors.black54,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
                           : clothes.isEmpty
                               ? Center(
                                   child: Text(
