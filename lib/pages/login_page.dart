@@ -20,7 +20,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscure = true;
 
   static const Color kBrown = Color(0xFF8B5E55);
-  final String baseUrl = "http://192.168.29.232:5050";
+  final String baseUrl = "http://10.61.169.242:5050";
 
   Future<void> _login() async {
     try {
@@ -37,6 +37,13 @@ class _LoginPageState extends State<LoginPage> {
       if (res.statusCode == 200 && data["success"] == true) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString("auth_token", data["token"]);
+        final user = data["user"];
+        if (user != null && user["id"] != null) {
+          await prefs.setString("user_id", user["id"]);
+          if (user["name"] != null) {
+            await prefs.setString("user_name", user["name"]);
+          }
+        }
 
         Navigator.pushReplacement(
           context,

@@ -24,7 +24,7 @@ class _SignUpPageState extends State<SignUpPage> {
   int _step = 1;
 
   static const Color kBrown = Color(0xFF8B5E55);
-  final String baseUrl = "http://192.168.29.232:5050";
+  final String baseUrl = "http://10.61.169.242:5050";
 
   void _goNext() => setState(() => _step = 2);
 

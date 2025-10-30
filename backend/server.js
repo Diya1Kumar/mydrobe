@@ -5,6 +5,7 @@ import { connectDB } from "./config/db.js";
 import clothRoutes from "./routes/clothRoutes.js";
 // add near other imports
 import authRoutes from "./routes/authRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 
 // after app.use(express.json()) and cors()
 
@@ -24,6 +25,7 @@ app.use(cors({
 // ✅ JSON PARSER SECOND
 app.use(express.json());
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 // ✅ DEBUG LOGGER (optional)
 app.use((req, res, next) => {
   console.log(`➡️ ${req.method} ${req.originalUrl}`);

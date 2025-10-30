@@ -30,7 +30,7 @@ class _OutfitResultPageState extends State<OutfitResultPage>
   late AnimationController _fadeController;
 
   String hypeText = "You’re gonna slay this look 💃";
-  final String baseUrl = "http://192.168.29.232:5050";
+  final String baseUrl = "http://10.61.169.242:5050";
   final String userId = "user123";
 
   @override

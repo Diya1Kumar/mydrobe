@@ -15,7 +15,7 @@ class _CategoryGalleryPageState extends State<CategoryGalleryPage> {
   List<Map<String, dynamic>> clothes = [];
   bool isLoading = true;
 
-final String baseUrl = "http://192.168.29.232:5050";
+final String baseUrl = "http://10.61.169.242:5050";
   final String userId = 'user123'; // replace later with real userId
 
   @override

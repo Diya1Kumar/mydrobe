@@ -34,7 +34,14 @@ router.post("/signup", async (req, res) => {
     const user = await User.create({ name, phone, email, password: hash, provider: "local" });
 
     const token = signToken(user);
-    res.json({ success: true, token, user: { id: user._id, email: user.email, name: user.name } });
+    const sanitizedUser = {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      styleProfile: user.styleProfile || null,
+      styleProfileUpdatedAt: user.styleProfileUpdatedAt || null,
+    };
+    res.json({ success: true, token, user: sanitizedUser });
   } catch (e) {
     console.error("Signup error:", e);
     res.status(500).json({ success: false, message: "Signup failed" });
@@ -52,7 +59,14 @@ router.post("/login", async (req, res) => {
     if (!ok) return res.status(401).json({ success: false, message: "Invalid credentials" });
 
     const token = signToken(user);
-    res.json({ success: true, token, user: { id: user._id, email: user.email, name: user.name } });
+    const sanitizedUser = {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      styleProfile: user.styleProfile || null,
+      styleProfileUpdatedAt: user.styleProfileUpdatedAt || null,
+    };
+    res.json({ success: true, token, user: sanitizedUser });
   } catch (e) {
     console.error("Login error:", e);
     res.status(500).json({ success: false, message: "Login failed" });
@@ -86,7 +100,14 @@ router.post("/google", async (req, res) => {
     }
 
     const token = signToken(user);
-    res.json({ success: true, token, user: { id: user._id, email: user.email, name: user.name } });
+    const sanitizedUser = {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      styleProfile: user.styleProfile || null,
+      styleProfileUpdatedAt: user.styleProfileUpdatedAt || null,
+    };
+    res.json({ success: true, token, user: sanitizedUser });
   } catch (e) {
     console.error("Google auth error:", e);
     res.status(401).json({ success: false, message: "Google verification failed" });

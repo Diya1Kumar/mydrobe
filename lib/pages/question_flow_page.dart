@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'questions_widgets.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'dashboard.dart';
+import 'questions_widgets.dart';
 
 class QuestionFlowPage extends StatefulWidget {
   const QuestionFlowPage({super.key});
@@ -22,6 +27,13 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
   String? skin;
   String? gender;
   String? bodyShape;
+
+  bool _loadingProfile = true;
+  bool _savingProfile = false;
+
+  static const _brandBrown = Color(0xFF8B5E55);
+  static const _baseUrl = "http://10.61.169.242:5050";
+
   @override
   void initState() {
     super.initState();
@@ -30,6 +42,7 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
     debugAsset('assets/images/rectangle.png');
     debugAsset('assets/images/hourglass.png');
     debugAsset('assets/images/oval.png');
+    _loadExistingProfile();
   }
 
   Future<void> debugAsset(String path) async {
@@ -41,8 +54,6 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
     }
   }
 
-  static const _brandBrown = Color(0xFF8B5E55);
-
   void next() => setState(() => step = (step + 1).clamp(1, 7));
   void back() => setState(() => step = (step - 1).clamp(1, 7));
 
@@ -50,13 +61,142 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
   VoidCallback _guardNext(String? value) {
     return () {
       if (value == null || value.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select an option to continue')),
-        );
+        _showSnack('Please select an option to continue');
         return;
       }
       next();
     };
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _loadExistingProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString("auth_token");
+      if (token == null) {
+        if (mounted) {
+          setState(() => _loadingProfile = false);
+        }
+        return;
+      }
+
+      final res = await http.get(
+        Uri.parse("$_baseUrl/api/users/me/style-profile"),
+        headers: {"Authorization": "Bearer $token"},
+      );
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final profile = decoded["styleProfile"] as Map<String, dynamic>?;
+        if (profile != null) {
+          setState(() {
+            goal = profile["goal"] as String?;
+            satisfied = profile["satisfied"] as String?;
+            age = profile["ageRange"] as String?;
+            skin = profile["skinTone"] as String?;
+            gender = profile["gender"] as String?;
+            bodyShape = profile["bodyShape"] as String?;
+          });
+        }
+      } else if (res.statusCode == 401) {
+        _showSnack('Session expired. Please log in again.');
+      }
+    } catch (e) {
+      debugPrint('Failed to load style profile: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _loadingProfile = false);
+      }
+    }
+  }
+
+  Future<bool> _submitAnswers() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString("auth_token");
+    if (token == null) {
+      _showSnack('Please log in to continue.');
+      return false;
+    }
+
+    if (mounted) {
+      setState(() => _savingProfile = true);
+    }
+
+    try {
+      final res = await http.put(
+        Uri.parse("$_baseUrl/api/users/me/style-profile"),
+        headers: {
+          "Authorization": "Bearer $token",
+          "Content-Type": "application/json",
+        },
+        body: jsonEncode({
+          "goal": goal,
+          "satisfied": satisfied,
+          "ageRange": age,
+          "skinTone": skin,
+          "gender": gender,
+          "bodyShape": bodyShape,
+        }),
+      );
+
+      if (res.statusCode == 200) {
+        return true;
+      }
+
+      String errorMessage = 'Failed to save your answers. Please try again.';
+      try {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        if (decoded["message"] is String) {
+          errorMessage = decoded["message"] as String;
+        }
+      } catch (_) {
+        // ignore json decode error for non-json response
+      }
+      _showSnack(errorMessage);
+      return false;
+    } catch (e) {
+      _showSnack('Unable to save answers. Check your connection.');
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() => _savingProfile = false);
+      }
+    }
+  }
+
+  Future<void> _completeFlow() async {
+    final saved = await _submitAnswers();
+    if (!mounted || !saved) return;
+    setState(() => step = 7);
+  }
+
+  Future<void> _handleBodyShapeNext() async {
+    if (bodyShape == null || bodyShape!.isEmpty) {
+      _showSnack('Please select an option to continue');
+      return;
+    }
+    await _completeFlow();
+  }
+
+  Future<void> _handleGenderNext() async {
+    if (gender == null || gender!.isEmpty) {
+      _showSnack('Please select an option to continue');
+      return;
+    }
+    if (gender == 'Male') {
+      if (mounted) {
+        setState(() => bodyShape = null);
+      }
+      await _completeFlow();
+    } else {
+      next();
+    }
   }
 
   @override
@@ -64,6 +204,9 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
     return WillPopScope(
       // Hardware back button goes to previous step (unless on step 1)
       onWillPop: () async {
+        if (_savingProfile) {
+          return false;
+        }
         if (step > 1) {
           back();
           return false;
@@ -84,13 +227,30 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
             ),
             // Foreground
             SafeArea(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: _buildStep(context),
-              ),
+              child: _loadingProfile
+                  ? Center(
+                      child: CircularProgressIndicator(
+                        valueColor: const AlwaysStoppedAnimation<Color>(_brandBrown),
+                      ),
+                    )
+                  : AbsorbPointer(
+                      absorbing: _savingProfile,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: _buildStep(context),
+                      ),
+                    ),
             ),
+            if (_savingProfile)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(0.2),
+                  alignment: Alignment.center,
+                  child: const CircularProgressIndicator(),
+                ),
+              ),
           ],
         ),
       ),
@@ -168,13 +328,7 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
           onSelect: (v) => setState(() => gender = v),
           onBack: back,
           onNext: () {
-            if (gender == null) return;
-            // 🚀 If male, skip body shape
-            if (gender == 'Male') {
-              setState(() => step = 7); // jump straight to decoded
-            } else {
-              next(); // go to body shape
-            }
+            _handleGenderNext();
           },
         );
 
@@ -184,7 +338,9 @@ class _QuestionFlowPageState extends State<QuestionFlowPage> {
           selected: bodyShape,
           onSelect: (v) => setState(() => bodyShape = v),
           onBack: back,
-          onNext: _guardNext(bodyShape),
+          onNext: () {
+            _handleBodyShapeNext();
+          },
         );
 
       case 7:

@@ -4,10 +4,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mydrobe/pages/upload_page.dart';
 import 'package:mydrobe/pages/category_gallery_page.dart';
 import 'package:mydrobe/pages/outfit_result_page.dart';
 import 'package:mydrobe/services/ml_services.dart';
+import 'login_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -17,14 +19,34 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  final String baseUrl = "http://192.168.29.232:5050";
-  final String userId = "user123";
+  final String baseUrl = "http://10.61.169.242:5050";
+  String? _userId;
   bool _isDarkMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSession();
+  }
+
+  Future<void> _loadSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _userId = prefs.getString("user_id");
+    });
+  }
 
   // 🧠 Fetch outfit items dynamically from backend
   Future<Map<String, dynamic>?> _fetchOutfitImages() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/api/clothes/$userId'));
+      if (_userId == null) {
+        debugPrint('⚠️ Cannot fetch outfits without a user ID.');
+        return null;
+      }
+
+      final response =
+          await http.get(Uri.parse('$baseUrl/api/clothes/$_userId'));
       if (response.statusCode != 200) return null;
 
       final List<dynamic> clothes = jsonDecode(response.body);
@@ -89,7 +111,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                 ),
                 Switch(
-                  activeColor: const Color(0xFFED8F8F),
+                  activeThumbColor: const Color(0xFFED8F8F),
                   value: _isDarkMode,
                   onChanged: (val) {
                     setState(() => _isDarkMode = val);
@@ -104,12 +126,28 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  void _logout() {
+  Future<void> _logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove("auth_token");
+    await prefs.remove("user_id");
+    await prefs.remove("user_name");
+
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text("Logged out successfully."),
         backgroundColor: Colors.redAccent,
       ),
+    );
+
+    await Future.delayed(const Duration(milliseconds: 200));
+    if (!mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
     );
   }
 
@@ -178,7 +216,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 5),
 
                 // 🔹 Search Bar + Icons
                 Row(
@@ -215,7 +253,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         width: 40, height: 40),
                   ],
                 ),
-                const SizedBox(height: 17),
+                const SizedBox(height: 15),
 
                 // 🔹 Category Grid
                 _buildCategoryGrid(textColor),
@@ -223,12 +261,22 @@ class _DashboardPageState extends State<DashboardPage> {
                 // 🌸 Outfit Type Tags (Casual, Traditional, etc.)
                 _buildOutfitTags(textColor),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
                 // ✨ Shiny Generate Outfit Button
                 Center(
                   child: GestureDetector(
                     onTap: () async {
+                      if (_userId == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Please log in again to generate outfits."),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                        return;
+                      }
+
                       showDialog(
                         context: context,
                         barrierDismissible: false,
@@ -239,8 +287,12 @@ class _DashboardPageState extends State<DashboardPage> {
                       );
 
                       final outfit = await _fetchOutfitImages();
+                      if (!context.mounted) return;
+
                       if (outfit == null) {
+                        if (!context.mounted) return;
                         Navigator.pop(context);
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
@@ -253,6 +305,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
                       final mlService = MLService();
                       await mlService.loadModels();
+                      if (!context.mounted) return;
 
                       List<Float32List> embeddings = [
                         Float32List.fromList(List.filled(2048, 0.5)),
@@ -261,8 +314,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       double score =
                           mlService.getCompatibilityScore(embeddings);
 
+                      if (!context.mounted) return;
                       Navigator.pop(context);
-
+                      if (!context.mounted) return;
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -409,12 +463,12 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                   child: Image.asset(
                     icon,
-                    width: 55,
-                    height: 55,
+                    width: 50,
+                    height: 50,
                     fit: BoxFit.contain,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   label,
                   textAlign: TextAlign.center,
@@ -455,13 +509,13 @@ class _DashboardPageState extends State<DashboardPage> {
             .map(
               (tag) => Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
                 decoration: BoxDecoration(
                   color: const Color(0xFFED8F8F).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: const Color(0xFFED8F8F).withOpacity(0.8),
-                    width: 1.2,
+                    width: 1.0,
                   ),
                 ),
                 child: Text(
@@ -495,6 +549,16 @@ Widget _buildShinyButton() {
 
         // ✅ The outfit generation logic (fully functional)
         onTap: () async {
+          if (_userId == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text("Please log in again to generate outfits."),
+                backgroundColor: Colors.redAccent,
+              ),
+            );
+            return;
+          }
+
           showDialog(
             context: context,
             barrierDismissible: false,
@@ -506,8 +570,11 @@ Widget _buildShinyButton() {
           try {
             // 🧠 Fetch random outfit
             final outfit = await _fetchOutfitImages();
+            if (!context.mounted) return;
             if (outfit == null) {
+              if (!context.mounted) return;
               Navigator.pop(context);
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
@@ -521,6 +588,7 @@ Widget _buildShinyButton() {
             // 🧩 Load ML models and calculate compatibility
             final mlService = MLService();
             await mlService.loadModels();
+            if (!context.mounted) return;
 
             List<Float32List> embeddings = [
               Float32List.fromList(List.filled(2048, 0.5)),
@@ -530,6 +598,7 @@ Widget _buildShinyButton() {
             double score = mlService.getCompatibilityScore(embeddings);
 
             Navigator.pop(context);
+            if (!context.mounted) return;
 
             // 🪄 Navigate to Result Page
             Navigator.push(
@@ -543,7 +612,9 @@ Widget _buildShinyButton() {
               ),
             );
           } catch (e) {
+            if (!context.mounted) return;
             Navigator.pop(context);
+            if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text("Error generating outfit: $e"),
